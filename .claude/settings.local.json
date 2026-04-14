@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e \"const db = require\\('better-sqlite3'\\); console.log\\('better-sqlite3 OK'\\)\")",
+      "Bash(npm install:*)",
+      "Bash(npm run:*)",
+      "Bash(npx taro:*)",
+      "Bash(curl -s http://127.0.0.1:3000/health)",
+      "Bash(ipconfig getifaddr:*)",
+      "Bash(curl -s http://192.168.1.164:3000/health)",
+      "Bash(curl -v http://192.168.1.164:3000/health)",
+      "Bash(scutil --proxy)"
+    ]
+  }
+}
