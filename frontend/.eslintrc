@@ -1,6 +1,38 @@
 // ESLint 检查 .vue 文件需要单独配置编辑器：
 // https://eslint.vuejs.org/user-guide/#editor-integrations
 {
-  "extends": ["taro/vue3"]
+  "extends": ["taro/vue3"],
+
+  // 覆盖 taro/vue3 中的 @babel/eslint-parser，改用 TypeScript 解析器。
+  // vue-eslint-parser（.vue 文件主解析器）会把 <script lang="ts"> 块
+  // 交给这里指定的 parser 处理。
+  "parserOptions": {
+    "parser": "@typescript-eslint/parser",
+    "ecmaVersion": "latest",
+    "sourceType": "module"
+  },
+
+  "plugins": ["@typescript-eslint"],
+
+  "overrides": [
+    {
+      // 独立 .ts 文件：直接用 @typescript-eslint/parser，
+      // 跳过 vue-eslint-parser（它仅针对 .vue 文件设计）。
+      "files": ["*.ts"],
+      "parser": "@typescript-eslint/parser"
+    },
+    {
+      // Taro 页面文件以目录名为路由，index.vue 是约定入口，
+      // 不是可复用组件，不适用 multi-word-component-names 规则。
+      "files": ["src/pages/**/index.vue"],
+      "rules": {
+        "vue/multi-word-component-names": "off"
+      }
+    }
+  ],
+
+  "rules": {
+    "no-console": "warn"
+  }
 }
 

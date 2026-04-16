@@ -72,11 +72,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import Taro, { useDidShow } from '@tarojs/taro'
-
-const API_BASE = 'http://192.168.1.164:3000/api'
-const USER_ID  = 1
-
-interface Food { id: number; name: string }
+import { getFoods, createFood, deleteFood as deleteFoodApi, getRecentMeals } from '../../api/index'
+import type { Food } from '../../api/index'
 
 const customFoods = ref<Food[]>([])
 const showAdd     = ref(false)
@@ -90,21 +87,20 @@ useDidShow(() => loadData())
 
 async function loadData() {
   try {
-    const [foodsRes, recentRes] = await Promise.all([
-      Taro.request({ url: `${API_BASE}/foods?user_id=${USER_ID}` }),
-      Taro.request({ url: `${API_BASE}/meals/recent?user_id=${USER_ID}&limit=90` }),
+    const [foodList, recentList] = await Promise.all([
+      getFoods(),
+      getRecentMeals(90),
     ])
 
-    customFoods.value = foodsRes.data.filter((f: any) => f.is_system === 0)
+    customFoods.value = foodList.filter(f => f.is_system === 0)
 
-    const records: any[] = recentRes.data
-    if (records.length) {
-      const days = new Set(records.map((r: any) => r.meal_time.slice(0, 10))).size
-      const okCount = records.filter((r: any) => r.feeling === '正常').length
+    if (recentList.length) {
+      const days = new Set(recentList.map(r => r.meal_time.slice(0, 10))).size
+      const okCount = recentList.filter(r => r.feeling === '正常').length
       stats.value = {
-        total: records.length,
+        total: recentList.length,
         days,
-        okRate: Math.round((okCount / records.length) * 100) + '%',
+        okRate: Math.round((okCount / recentList.length) * 100) + '%',
       }
     }
   } catch { /* 静默失败 */ }
@@ -114,11 +110,7 @@ async function addFood() {
   const name = newFoodName.value.trim()
   if (!name) return
   try {
-    await Taro.request({
-      url: `${API_BASE}/foods`,
-      method: 'POST',
-      data: { user_id: USER_ID, name },
-    })
+    await createFood(name)
     newFoodName.value = ''
     showAdd.value = false
     await loadData()
@@ -128,8 +120,15 @@ async function addFood() {
 }
 
 async function deleteFood(food: Food) {
-  // MVP 阶段后端暂无 DELETE /foods，前端仅做提示
-  Taro.showToast({ title: '功能开发中', icon: 'none' })
+  // 乐观更新：先从列表移除
+  customFoods.value = customFoods.value.filter(f => f.id !== food.id)
+  try {
+    await deleteFoodApi(food.id)
+  } catch {
+    // 失败时回滚
+    customFoods.value.push(food)
+    Taro.showToast({ title: '删除失败，请重试', icon: 'none' })
+  }
 }
 </script>
 

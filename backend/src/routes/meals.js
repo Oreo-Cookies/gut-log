@@ -3,12 +3,12 @@ const db = require('../db')
 
 // POST /api/meals  — 新增记录
 router.post('/', (req, res) => {
-  const { user_id, meal_time, meal_type, food_ids, amount, eating_speed, hunger_level, dry_food, feeling } = req.body
+  const { user_id, meal_time, meal_type, food_ids, amount, eating_speed, hunger_level, dry_food, feeling, note, image_url } = req.body
   const stmt = db.prepare(`
-    INSERT INTO meal_records (user_id, meal_time, meal_type, food_ids, amount, eating_speed, hunger_level, dry_food, feeling)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO meal_records (user_id, meal_time, meal_type, food_ids, amount, eating_speed, hunger_level, dry_food, feeling, note, image_url)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
-  const result = stmt.run(user_id, meal_time, meal_type, JSON.stringify(food_ids), amount, eating_speed, hunger_level, dry_food ? 1 : 0, feeling)
+  const result = stmt.run(user_id, meal_time, meal_type, JSON.stringify(food_ids), amount, eating_speed, hunger_level, dry_food ? 1 : 0, feeling, note ?? null, image_url ?? null)
   res.json({ id: result.lastInsertRowid })
 })
 
@@ -39,6 +39,34 @@ router.get('/recent', (req, res) => {
 router.delete('/:id', (req, res) => {
   db.prepare('DELETE FROM meal_records WHERE id = ?').run(req.params.id)
   res.json({ ok: true })
+})
+
+// PUT /api/meals/:id  — 更新记录
+router.put('/:id', (req, res) => {
+  const { meal_type, food_ids, amount, eating_speed, hunger_level, dry_food, feeling, note, image_url } = req.body
+  const existing = db.prepare('SELECT * FROM meal_records WHERE id = ?').get(req.params.id)
+  if (!existing) return res.status(404).json({ message: '记录不存在' })
+
+  db.prepare(`
+    UPDATE meal_records
+    SET meal_type = ?, food_ids = ?, amount = ?, eating_speed = ?,
+        hunger_level = ?, dry_food = ?, feeling = ?, note = ?, image_url = ?
+    WHERE id = ?
+  `).run(
+    meal_type    ?? existing.meal_type,
+    food_ids     ? JSON.stringify(food_ids) : existing.food_ids,
+    amount       ?? existing.amount,
+    eating_speed ?? existing.eating_speed,
+    hunger_level ?? existing.hunger_level,
+    dry_food !== undefined ? (dry_food ? 1 : 0) : existing.dry_food,
+    feeling      ?? existing.feeling,
+    note         !== undefined ? note : existing.note,
+    image_url    !== undefined ? image_url : existing.image_url,
+    req.params.id
+  )
+
+  const updated = db.prepare('SELECT * FROM meal_records WHERE id = ?').get(req.params.id)
+  res.json({ ...updated, food_ids: JSON.parse(updated.food_ids) })
 })
 
 module.exports = router

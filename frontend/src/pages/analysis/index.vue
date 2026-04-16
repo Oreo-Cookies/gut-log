@@ -76,28 +76,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import Taro from '@tarojs/taro'
-
-const API_BASE = 'http://192.168.1.164:3000/api'
-
-interface RiskFactor {
-  tag: string
-  count: number
-  discomfortCount: number
-  rate: number
-}
-
-interface AnalysisData {
-  ready: boolean
-  message?: string
-  total_records: number
-  safe_tags: string[]
-  high_risk: RiskFactor[]
-  mid_risk: RiskFactor[]
-  combos: string[]
-  suggestions: string[]
-}
+import { ref, computed } from 'vue'
+import Taro, { useDidShow } from '@tarojs/taro'
+import { getAnalysis } from '../../api/index'
+import type { AnalysisData } from '../../api/index'
 
 const data = ref<AnalysisData>({
   ready: false,
@@ -122,12 +104,11 @@ const behaviorTip = computed(() =>
   data.value.suggestions.find(s => s.includes('速度') || s.includes('量') || s.includes('吃撑'))
 )
 
-onMounted(() => fetchAnalysis())
+useDidShow(() => fetchAnalysis())
 
 async function fetchAnalysis() {
   try {
-    const res = await Taro.request({ url: `${API_BASE}/analysis?user_id=1` })
-    data.value = res.data
+    data.value = await getAnalysis()
   } catch {
     Taro.showToast({ title: '加载失败，请重试', icon: 'none' })
   }

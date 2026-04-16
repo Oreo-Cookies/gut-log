@@ -23,4 +23,16 @@ router.post('/', (req, res) => {
   res.json({ id: result.lastInsertRowid })
 })
 
+// DELETE /api/foods/:id  — 删除用户自定义食物（系统食物不可删）
+router.delete('/:id', (req, res) => {
+  const { id } = req.params
+  const { user_id } = req.query
+  const food = db.prepare('SELECT * FROM foods WHERE id = ?').get(id)
+  if (!food) return res.status(404).json({ message: '食物不存在' })
+  if (food.is_system) return res.status(403).json({ message: '系统食物不可删除' })
+  if (String(food.user_id) !== String(user_id)) return res.status(403).json({ message: '无权删除' })
+  db.prepare('DELETE FROM foods WHERE id = ?').run(id)
+  res.json({ ok: true })
+})
+
 module.exports = router

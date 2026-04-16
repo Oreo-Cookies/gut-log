@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS meal_records (
   hunger_level TEXT NOT NULL,                 -- '不饿' | '一般' | '很饿'
   dry_food     INTEGER NOT NULL DEFAULT 0,    -- 0=否, 1=是
   feeling      TEXT NOT NULL,                 -- '正常' | '微胀' | '胀' | '反酸'
+  note         TEXT,                          -- 吃后感受文字描述（可选）
+  image_url    TEXT,                          -- 食物照片 URL（可选）
   created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id)
 );

@@ -1,14 +1,28 @@
 const router = require('express').Router()
 const db = require('../db')
 
-const DISCOMFORT = new Set(['微胀', '胀', '反酸'])
+const DISCOMFORT = new Set(['微胀', '胀', '反酸', '烧心', '恶心', '胃痛', '消化慢', '腹泻', '胀气'])
+
+// 从 note 文字中判断是否描述了不适（关键词匹配）
+const DISCOMFORT_KEYWORDS = ['胀', '反酸', '烧心', '恶心', '不舒服', '难受', '疼', '痛', '酸', '腹泻', '拉肚', '消化慢', '消化不好', '撑']
+function noteHasDiscomfort(note) {
+  if (!note) return false
+  return DISCOMFORT_KEYWORDS.some(kw => note.includes(kw))
+}
+
+// 综合判断是否不适：feeling 字段 OR note 关键词
+function isDiscomfort(r) {
+  return DISCOMFORT.has(r.feeling) || noteHasDiscomfort(r.note)
+}
 
 // GET /api/analysis?user_id=  — 核心分析接口
 router.get('/', (req, res) => {
   const { user_id } = req.query
 
   const records = db.prepare(`
-    SELECT * FROM meal_records WHERE user_id = ? ORDER BY meal_time DESC LIMIT 60
+    SELECT * FROM meal_records
+    WHERE user_id = ? AND meal_time >= datetime('now', '-7 days')
+    ORDER BY meal_time DESC
   `).all(user_id)
 
   if (records.length < 3) {
@@ -21,7 +35,7 @@ router.get('/', (req, res) => {
 
   records.forEach(r => {
     const foodIds = JSON.parse(r.food_ids)
-    const hasDiscomfort = DISCOMFORT.has(r.feeling)
+    const hasDiscomfort = isDiscomfort(r)
 
     foodIds.forEach(fid => {
       const tags = db.prepare(`
@@ -45,7 +59,7 @@ router.get('/', (req, res) => {
   }
 
   records.forEach(r => {
-    const d = DISCOMFORT.has(r.feeling)
+    const d = isDiscomfort(r)
     if (r.amount === '多') { behaviorStats.amount['多'].total++; if (d) behaviorStats.amount['多'].discomfort++ }
     if (r.eating_speed === '快') { behaviorStats.eating_speed['快'].total++; if (d) behaviorStats.eating_speed['快'].discomfort++ }
     if (r.dry_food === 1) { behaviorStats.dry_food[1].total++; if (d) behaviorStats.dry_food[1].discomfort++ }
